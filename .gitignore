@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local environments
+.venv/
+venv/
+env/
+
+# Output videos
+outputs/
+*.mp4
+
+# OS / editor
+.DS_Store
+Thumbs.db
