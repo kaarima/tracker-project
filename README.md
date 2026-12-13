@@ -1,87 +1,57 @@
-# Real-Time Multi-Object Tracking Under Occlusion (Python + OpenCV)
+# people tracker
 
-## Problem statement
-In real video, people can **overlap**, walk behind each other, or briefly disappear (**occlusion**). A tracker should keep the same ID for each person over time, even if detections drop for a few frames.
+tracks people in video and keeps their IDs when they walk behind each other. OpenCV HOG, no deep learning needed.
 
-This project is a clean, modular mini system that:
-- Detects humans in real-time using OpenCV **HOGDescriptor**
-- Tracks multiple people across frames
-- Assigns consistent IDs
-- Handles short occlusions by keeping tracks alive for a few frames
-- Re-identifies after short disappearance using **distance-based matching**
+people overlap, hide behind each other, disappear for a sec. the tracker tries to remember who's who anyway.
 
-## Project structure
+## how
+
+1. **find** people in each frame with HOG
+2. **match** them to the people from before by how close their centers are
+3. **don't panic** if someone vanishes: keep their ID alive for a few frames
+4. **welcome back**: if they show up near where they were, same ID
+
+also draws their paths, shows FPS, and can save the video.
+
+## files
+
 ```
-tracker-project/
-  main.py       # video loop + visualization
-  detector.py   # HOG person detector
-  tracker.py    # Track/Tracker (ID assignment + occlusion handling)
-  utils.py      # helpers (NMS, drawing, FPS)
-  README.md
+main.py       # video loop + drawing
+detector.py   # HOG person detector
+tracker.py    # IDs and the "where did you go" logic
+utils.py      # NMS, drawing, FPS
 ```
 
-## Approach (high level)
-1. **Detect** people each frame with HOG.
-2. **Associate** detections to existing tracks using nearest **center distance**.
-3. **Occlusion handling**: if a track gets no match, increment its `missed` counter, but keep it alive up to `max_missed` frames.
-4. **Re-identification after short gaps**: when the person re-appears near the old position (within the distance threshold), the tracker matches it back to the same ID.
+## run
 
-Bonus features included:
-- **Trajectory drawing** per track
-- **FPS counter**
-- Optional **output video saving**
-
-## Requirements
-- Python 3.9+ recommended
-
-Install dependencies:
 ```bash
 pip install opencv-python numpy
+
+python main.py                              # webcam
+python main.py --source 1                   # another webcam
+python main.py --source path/to/video.mp4   # a video
+python main.py --save outputs/out.mp4       # save the result
 ```
 
-## How to run
-From inside `tracker-project/`:
+knobs:
+- `--dist-thresh`: how close counts as "same person", in pixels. IDs breaking? go up. IDs swapping? go down
+- `--max-missed`: how many frames someone can hide before they're forgotten
+- `--resize-width`: smaller = faster but worse
 
-### Webcam (default camera)
-```bash
-python main.py
-```
-
-### Choose another webcam index
-```bash
-python main.py --source 1
-```
-
-### Run on a video file
-```bash
-python main.py --source path/to/video.mp4
-```
-
-### Save output video
-```bash
-python main.py --save outputs/out.mp4
-```
-
-### Useful tuning knobs
-- `--dist-thresh`: matching threshold in pixels (increase if IDs break too easily, decrease if IDs swap)
-- `--max-missed`: how long to keep a track without detections (increase for longer occlusions)
-- `--resize-width`: resize for speed (lower = faster, but less accurate)
-
-Example:
 ```bash
 python main.py --dist-thresh 90 --max-missed 12 --resize-width 800 --save outputs/out.mp4
 ```
 
-## Limitations (important)
-This is a **simple** tracker meant to be clear and educational.
-- **ID switches** can happen when two people cross closely, because center-distance is ambiguous.
-- **Scale changes** (person moving toward camera) can break distance thresholds.
-- **Long occlusions** will delete the track and assign a new ID when the person returns.
-- HOG can miss detections in low light, motion blur, small people, or unusual poses.
+## not perfect (it's simple on purpose)
 
-## Future improvements
-- Add a **Kalman Filter** (motion model) to predict positions during occlusion and reduce jitter.
-- Use appearance embeddings + strong association (e.g. **Deep SORT**) to reduce ID switches.
-- Use a stronger detector (lightweight DNN) for improved detection recall.
-- Use Hungarian matching (optimal assignment) when the number of tracks grows.
+- two people crossing close can swap IDs. they look the same to a dot
+- someone walking toward the camera gets bigger and can break the distance check
+- hide too long and you come back as a new person
+- HOG struggles with low light, blur, small people and weird poses
 
+## maybe later
+
+- Kalman filter, to guess where people are while hidden
+- appearance features (like Deep SORT) to stop ID swaps
+- a better (small DNN) detector
+- Hungarian matching when there are lots of people
